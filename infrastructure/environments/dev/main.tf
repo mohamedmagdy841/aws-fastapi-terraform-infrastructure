@@ -22,3 +22,15 @@ module "media" {
   cors_allowed_origins = var.media_cors_allowed_origins
   tags                 = local.common_tags
 }
+
+module "database" {
+  source                     = "../../modules/database"
+  project_name               = var.project_name
+  environment                = var.environment
+  private_subnet_ids         = module.vpc.private_subnet_ids
+  database_security_group_id = module.security_groups.database_security_group_id
+  db_name                    = var.db_name
+  db_username                = var.db_username
+  instance_class             = var.db_instance_class
+  tags                       = local.common_tags
+}

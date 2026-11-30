@@ -1,0 +1,20 @@
+aws_region = "eu-north-1"
+
+project_name = "terraform-demo"
+environment  = "dev"
+
+vpc_cidr             = "10.0.0.0/16"
+public_subnet_cidrs  = ["10.0.1.0/24", "10.0.2.0/24"]
+private_subnet_cidrs = ["10.0.3.0/24", "10.0.4.0/24"]
+availability_zones   = ["eu-north-1a", "eu-north-1b"]
+
+media_cors_allowed_origins = [
+  "http://localhost:8000",
+  "http://localhost:3000",
+  "http://localhost:5173",
+]
+
+db_name           = "fastapi_app"
+db_username       = "fastapi_admin"
+db_instance_class = "db.t4g.micro"
+# RDS generates and stores this user's password in Secrets Manager.

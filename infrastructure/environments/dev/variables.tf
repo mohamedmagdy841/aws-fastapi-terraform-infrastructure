@@ -37,3 +37,21 @@ variable "media_cors_allowed_origins" {
   description = "Browser origins allowed to use presigned S3 uploads"
   type        = list(string)
 }
+
+variable "db_name" {
+  description = "Initial PostgreSQL database name"
+  type        = string
+  default     = "fastapi_app"
+}
+
+variable "db_username" {
+  description = "RDS master username"
+  type        = string
+  default     = "fastapi_admin"
+}
+
+variable "db_instance_class" {
+  description = "RDS instance class for dev/test"
+  type        = string
+  default     = "db.t4g.micro"
+}

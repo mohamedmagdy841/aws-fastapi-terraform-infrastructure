@@ -53,3 +53,18 @@ output "database_security_group_id" {
   description = "Security group ID for RDS"
   value       = module.security_groups.database_security_group_id
 }
+
+output "database_endpoint" {
+  description = "RDS PostgreSQL endpoint including port"
+  value       = module.database.endpoint
+}
+
+output "database_name" {
+  description = "Initial PostgreSQL database name"
+  value       = module.database.db_name
+}
+
+output "database_master_secret_arn" {
+  description = "Secrets Manager ARN for the RDS-managed master credentials"
+  value       = module.database.master_user_secret_arn
+}
