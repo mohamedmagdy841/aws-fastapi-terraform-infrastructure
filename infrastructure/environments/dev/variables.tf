@@ -32,3 +32,8 @@ variable "availability_zones" {
   description = "Availability zones for the subnets"
   type        = list(string)
 }
+
+variable "media_cors_allowed_origins" {
+  description = "Browser origins allowed to use presigned S3 uploads"
+  type        = list(string)
+}

@@ -6,3 +6,11 @@ module "vpc" {
   availability_zones   = var.availability_zones
   tags                 = local.common_tags
 }
+
+module "media" {
+  source               = "../../modules/media"
+  project_name         = var.project_name
+  environment          = var.environment
+  cors_allowed_origins = var.media_cors_allowed_origins
+  tags                 = local.common_tags
+}
