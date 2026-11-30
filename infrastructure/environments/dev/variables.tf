@@ -55,3 +55,9 @@ variable "db_instance_class" {
   type        = string
   default     = "db.t4g.micro"
 }
+
+variable "ecr_repository_name" {
+  description = "ECR repository name used by the application workflow"
+  type        = string
+  default     = "devops-web-app"
+}

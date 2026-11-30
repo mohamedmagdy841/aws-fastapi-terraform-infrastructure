@@ -18,3 +18,5 @@ db_name           = "fastapi_app"
 db_username       = "fastapi_admin"
 db_instance_class = "db.t4g.micro"
 # RDS generates and stores this user's password in Secrets Manager.
+
+ecr_repository_name = "devops-web-app"

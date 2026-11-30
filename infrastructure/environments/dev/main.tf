@@ -34,3 +34,9 @@ module "database" {
   instance_class             = var.db_instance_class
   tags                       = local.common_tags
 }
+
+module "ecr" {
+  source          = "../../modules/ecr"
+  repository_name = var.ecr_repository_name
+  tags            = local.common_tags
+}

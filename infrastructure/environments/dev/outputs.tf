@@ -68,3 +68,18 @@ output "database_master_secret_arn" {
   description = "Secrets Manager ARN for the RDS-managed master credentials"
   value       = module.database.master_user_secret_arn
 }
+
+output "ecr_repository_name" {
+  description = "ECR repository name used by GitHub Actions"
+  value       = module.ecr.repository_name
+}
+
+output "ecr_repository_url" {
+  description = "ECR repository URL for Docker image tags"
+  value       = module.ecr.repository_url
+}
+
+output "ecr_repository_arn" {
+  description = "ECR repository ARN for IAM policies"
+  value       = module.ecr.repository_arn
+}
