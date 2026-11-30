@@ -38,3 +38,18 @@ output "cdn_domain" {
   description = "CDN_DOMAIN value expected by the FastAPI app"
   value       = module.media.cdn_domain
 }
+
+output "alb_security_group_id" {
+  description = "Security group ID for the application load balancer"
+  value       = module.security_groups.alb_security_group_id
+}
+
+output "app_security_group_id" {
+  description = "Security group ID for application instances"
+  value       = module.security_groups.app_security_group_id
+}
+
+output "database_security_group_id" {
+  description = "Security group ID for RDS"
+  value       = module.security_groups.database_security_group_id
+}
