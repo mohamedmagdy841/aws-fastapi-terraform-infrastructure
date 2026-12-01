@@ -1,4 +1,5 @@
 aws_region = "eu-north-1"
+aws_account_id = "266359798100"
 
 project_name = "terraform-demo"
 environment  = "dev"
@@ -20,3 +21,9 @@ db_instance_class = "db.t4g.micro"
 # RDS generates and stores this user's password in Secrets Manager.
 
 ecr_repository_name = "devops-web-app"
+
+# Get the exact immutable subject from docs/ec2-deployment-options.md in the app repository.
+github_oidc_subject = "repo:OWNER@OWNER_ID/REPOSITORY@REPOSITORY_ID:ref:refs/heads/main"
+
+app_parameter_path = "/fastapi-app/"
+app_secret_name    = "fastapi-app/secrets"

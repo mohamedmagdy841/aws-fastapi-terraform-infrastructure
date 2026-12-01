@@ -40,3 +40,18 @@ module "ecr" {
   repository_name = var.ecr_repository_name
   tags            = local.common_tags
 }
+
+module "deployment_iam" {
+  source = "../../modules/deployment_iam"
+
+  project_name        = var.project_name
+  environment         = var.environment
+  aws_region          = var.aws_region
+  aws_account_id      = var.aws_account_id
+  ecr_repository_arn  = module.ecr.repository_arn
+  media_bucket_arn    = module.media.bucket_arn
+  github_oidc_subject = var.github_oidc_subject
+  parameter_path      = var.app_parameter_path
+  secret_name         = var.app_secret_name
+  tags                = local.common_tags
+}

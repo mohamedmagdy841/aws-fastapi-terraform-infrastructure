@@ -2,6 +2,16 @@ variable "aws_region" {
   type = string
 }
 
+variable "aws_account_id" {
+  description = "12-digit AWS account ID containing the deployment resources"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.aws_account_id))
+    error_message = "aws_account_id must contain exactly 12 digits."
+  }
+}
+
 variable "project_name" {
   description = "Project name"
   type        = string
@@ -60,4 +70,21 @@ variable "ecr_repository_name" {
   description = "ECR repository name used by the application workflow"
   type        = string
   default     = "devops-web-app"
+}
+
+variable "github_oidc_subject" {
+  description = "Exact immutable GitHub OIDC subject for the deployment repository and branch"
+  type        = string
+}
+
+variable "app_parameter_path" {
+  description = "SSM Parameter Store path prefix the EC2 role may read"
+  type        = string
+  default     = "/fastapi-app/"
+}
+
+variable "app_secret_name" {
+  description = "Secrets Manager secret name the EC2 role may read"
+  type        = string
+  default     = "fastapi-app/secrets"
 }

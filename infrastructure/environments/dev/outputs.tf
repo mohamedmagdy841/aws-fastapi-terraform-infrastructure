@@ -83,3 +83,13 @@ output "ecr_repository_arn" {
   description = "ECR repository ARN for IAM policies"
   value       = module.ecr.repository_arn
 }
+
+output "ec2_instance_profile_name" {
+  description = "Instance profile name to attach to application EC2 instances"
+  value       = module.deployment_iam.ec2_instance_profile_name
+}
+
+output "github_actions_role_arn" {
+  description = "Role ARN for GitHub Actions OIDC authentication"
+  value       = module.deployment_iam.github_actions_role_arn
+}
