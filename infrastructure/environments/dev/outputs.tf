@@ -93,3 +93,18 @@ output "github_actions_role_arn" {
   description = "Role ARN for GitHub Actions OIDC authentication"
   value       = module.deployment_iam.github_actions_role_arn
 }
+
+output "app_parameter_names" {
+  description = "Names of the non-secret application parameters in Parameter Store"
+  value       = module.app_config.parameter_names
+}
+
+output "app_secret_name" {
+  description = "Secrets Manager container name for application secrets; its value is managed outside Terraform"
+  value       = module.app_config.secret_name
+}
+
+output "app_secret_arn" {
+  description = "Secrets Manager ARN for the application secret container"
+  value       = module.app_config.secret_arn
+}

@@ -79,9 +79,15 @@ Set `github_oidc_subject` in `terraform.tfvars` to the exact immutable subject p
 
 ### 6. Secrets Manager and Parameter Store
 
-Create the secret and parameter resources/paths. Put `DATABASE_URL` and `SECRET_KEY` in Secrets Manager; put non-secret settings (app environment, region, S3 bucket, and CDN domain) in Parameter Store. Use outputs from Steps 1 and 2; limit EC2 access to the required paths.
+`modules/app_config` creates the `/fastapi-app/` String parameters used by the app (`APP_ENV`, `DEBUG`, `PORT`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`, `CDN_DOMAIN`, `ALGORITHM`, and `ACCESS_TOKEN_EXPIRE_MINUTES`) and the `fastapi-app/secrets` Secrets Manager container. Values for the parameters come from Terraform variables and the media module outputs.
 
-**Check:** The EC2 role can retrieve the settings. Protect Terraform state: `sensitive` hides values in normal CLI output but does not remove them from state. Prefer creating secret containers in Terraform and injecting secret values through a protected process.
+Terraform manages only the secret container metadata. It does not manage a secret version or value, so `DATABASE_URL` and `SECRET_KEY` do not enter Terraform state. After apply, populate the JSON secret value through a secure process outside Terraform, such as `aws secretsmanager put-secret-value` with a protected local JSON file. Do not commit that file or put its contents in `terraform.tfvars`. The app cannot retrieve the secret until its first value is added.
+
+The RDS module separately creates an RDS-managed master credential secret. This app secret container is for the application runtime values described in the FastAPI README.
+
+If these parameter names or the secret container already exist from the earlier manual deployment, import the existing objects before the first plan instead of creating duplicates. Import each parameter using address `module.app_config.aws_ssm_parameter.app["<KEY>"]` and ID `/fastapi-app/<KEY>`; import the secret container using address `module.app_config.aws_secretsmanager_secret.app` and its existing ARN. Importing the secret container does not add its value to Terraform management.
+
+**Check:** The EC2 role can retrieve the parameter path and app secret after the secret value is populated. Terraform outputs expose only parameter names and the secret container name/ARN.
 
 ### 7. ALB and target group
 
@@ -111,4 +117,4 @@ Configure required GitHub repository variables (role ARN, AWS region, ECR reposi
 
 ## What to do now
 
-The VPC, security groups, media bucket/CloudFront, database, and ECR modules are in place. **Step 5: deployment IAM** is implemented. Next add application configuration, ALB, and app compute.
+The VPC, security groups, media bucket/CloudFront, database, and ECR modules are in place. **Steps 5 and 6: deployment IAM and app configuration** are implemented. Next add the ALB and app compute.

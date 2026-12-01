@@ -55,3 +55,21 @@ module "deployment_iam" {
   secret_name         = var.app_secret_name
   tags                = local.common_tags
 }
+
+module "app_config" {
+  source = "../../modules/app_config"
+
+  project_name                = var.project_name
+  environment                 = var.environment
+  aws_region                  = var.aws_region
+  parameter_path              = var.app_parameter_path
+  secret_name                 = var.app_secret_name
+  app_runtime_environment     = var.app_runtime_environment
+  app_debug                   = var.app_debug
+  app_port                    = var.app_port
+  app_algorithm               = var.app_algorithm
+  access_token_expire_minutes = var.access_token_expire_minutes
+  s3_bucket_name              = module.media.bucket_name
+  cdn_domain                  = module.media.cdn_domain
+  tags                        = local.common_tags
+}

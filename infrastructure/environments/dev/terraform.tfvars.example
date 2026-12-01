@@ -27,3 +27,9 @@ github_oidc_subject = "repo:OWNER@OWNER_ID/REPOSITORY@REPOSITORY_ID:ref:refs/hea
 
 app_parameter_path = "/fastapi-app/"
 app_secret_name    = "fastapi-app/secrets"
+
+app_runtime_environment      = "production"
+app_debug                    = false
+app_port                     = 8000
+app_algorithm                = "HS256"
+access_token_expire_minutes = 1440

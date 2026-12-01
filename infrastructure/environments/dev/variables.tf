@@ -88,3 +88,43 @@ variable "app_secret_name" {
   type        = string
   default     = "fastapi-app/secrets"
 }
+
+variable "app_runtime_environment" {
+  description = "FastAPI APP_ENV value stored in Parameter Store"
+  type        = string
+  default     = "production"
+}
+
+variable "app_debug" {
+  description = "FastAPI DEBUG setting stored in Parameter Store"
+  type        = bool
+  default     = false
+}
+
+variable "app_port" {
+  description = "Container port stored in Parameter Store"
+  type        = number
+  default     = 8000
+
+  validation {
+    condition     = var.app_port >= 1 && var.app_port <= 65535 && floor(var.app_port) == var.app_port
+    error_message = "app_port must be an integer between 1 and 65535."
+  }
+}
+
+variable "app_algorithm" {
+  description = "JWT signing algorithm stored in Parameter Store"
+  type        = string
+  default     = "HS256"
+}
+
+variable "access_token_expire_minutes" {
+  description = "Access token lifetime in minutes stored in Parameter Store"
+  type        = number
+  default     = 1440
+
+  validation {
+    condition     = var.access_token_expire_minutes > 0 && floor(var.access_token_expire_minutes) == var.access_token_expire_minutes
+    error_message = "access_token_expire_minutes must be a positive integer."
+  }
+}
