@@ -12,6 +12,7 @@ module "security_groups" {
   vpc_id       = module.vpc.vpc_id
   project_name = var.project_name
   environment  = var.environment
+  app_port     = var.app_port
   tags         = local.common_tags
 }
 
@@ -72,4 +73,20 @@ module "app_config" {
   s3_bucket_name              = module.media.bucket_name
   cdn_domain                  = module.media.cdn_domain
   tags                        = local.common_tags
+}
+
+module "alb" {
+  source = "../../modules/alb"
+
+  project_name        = var.project_name
+  environment         = var.environment
+  vpc_id              = module.vpc.vpc_id
+  public_subnet_ids   = module.vpc.public_subnet_ids
+  security_group_id   = module.security_groups.alb_security_group_id
+  app_port            = var.app_port
+  health_check_path   = var.alb_health_check_path
+  path_patterns       = var.alb_path_patterns
+  certificate_arn     = var.alb_certificate_arn
+  deletion_protection = var.alb_deletion_protection
+  tags                = local.common_tags
 }

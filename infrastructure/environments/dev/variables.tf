@@ -128,3 +128,28 @@ variable "access_token_expire_minutes" {
     error_message = "access_token_expire_minutes must be a positive integer."
   }
 }
+
+variable "alb_health_check_path" {
+  description = "HTTP path the ALB uses to check application targets"
+  type        = string
+  default     = "/api/health"
+}
+
+variable "alb_path_patterns" {
+  description = "Request path patterns routed to the FastAPI target group"
+  type        = list(string)
+  default     = ["/*"]
+}
+
+variable "alb_certificate_arn" {
+  description = "Optional ACM certificate ARN in this region; when set, HTTP redirects to HTTPS"
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "alb_deletion_protection" {
+  description = "Whether deletion protection is enabled for the ALB"
+  type        = bool
+  default     = false
+}

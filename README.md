@@ -91,7 +91,9 @@ If these parameter names or the secret container already exist from the earlier 
 
 ### 7. ALB and target group
 
-Create an ALB security group allowing web traffic from users and an app security group allowing the app port only from the ALB security group. Create the public ALB, target group, listener, and app health check.
+`modules/alb` creates the public ALB in the public subnets, the HTTP target group on the app port, an HTTP listener, and path-pattern listener rules. The listener forwards to the FastAPI target group. The existing ALB security group allows web ingress on ports 80/443 and only app-port egress; its app port is wired to the same `app_port` value used by the target group and app configuration.
+
+The target group checks `/api/health`. HTTPS is optional: provide an ACM certificate ARN in the ALB's region to enable the HTTPS listener and redirect HTTP to HTTPS. Without a certificate, the ALB serves HTTP for this development setup.
 
 **Check:** Terraform outputs the ALB DNS name and the listener forwards to the target group. It is expected to have no healthy targets yet.
 
@@ -117,4 +119,4 @@ Configure required GitHub repository variables (role ARN, AWS region, ECR reposi
 
 ## What to do now
 
-The VPC, security groups, media bucket/CloudFront, database, and ECR modules are in place. **Steps 5 and 6: deployment IAM and app configuration** are implemented. Next add the ALB and app compute.
+The VPC, security groups, media bucket/CloudFront, database, ECR, deployment IAM, and app configuration modules are in place. **Step 7: ALB** is implemented. Next add app compute and attach its Auto Scaling Group to the ALB target group.

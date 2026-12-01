@@ -108,3 +108,18 @@ output "app_secret_arn" {
   description = "Secrets Manager ARN for the application secret container"
   value       = module.app_config.secret_arn
 }
+
+output "alb_dns_name" {
+  description = "Public DNS name of the application load balancer"
+  value       = module.alb.dns_name
+}
+
+output "alb_url" {
+  description = "Application load balancer URL; HTTPS when an ACM certificate is configured"
+  value       = module.alb.url
+}
+
+output "alb_target_group_arn" {
+  description = "Target group ARN for the application Auto Scaling Group"
+  value       = module.alb.target_group_arn
+}

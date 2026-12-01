@@ -33,3 +33,9 @@ app_debug                    = false
 app_port                     = 8000
 app_algorithm                = "HS256"
 access_token_expire_minutes = 1440
+
+# Optional: add an ACM certificate ARN in eu-north-1 to enable HTTPS and redirect HTTP.
+alb_certificate_arn     = null
+alb_health_check_path   = "/api/health"
+alb_path_patterns       = ["/*"]
+alb_deletion_protection = false
