@@ -153,3 +153,63 @@ variable "alb_deletion_protection" {
   type        = bool
   default     = false
 }
+
+variable "app_ami_id" {
+  description = "Pinned Ubuntu 26.04 amd64 AMI ID for application instances"
+  type        = string
+
+  validation {
+    condition     = can(regex("^ami-[0-9a-f]+$", var.app_ami_id))
+    error_message = "app_ami_id must be an AMI ID such as ami-0123456789abcdef0."
+  }
+}
+
+variable "app_instance_type" {
+  description = "EC2 instance type for the FastAPI Auto Scaling Group"
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "app_root_volume_size" {
+  description = "Encrypted gp3 root volume size in GiB"
+  type        = number
+  default     = 20
+
+  validation {
+    condition     = var.app_root_volume_size >= 8 && floor(var.app_root_volume_size) == var.app_root_volume_size
+    error_message = "app_root_volume_size must be an integer of at least 8 GiB."
+  }
+}
+
+variable "app_asg_min_size" {
+  description = "Minimum number of FastAPI instances"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.app_asg_min_size >= 0 && floor(var.app_asg_min_size) == var.app_asg_min_size
+    error_message = "app_asg_min_size must be a non-negative integer."
+  }
+}
+
+variable "app_asg_desired_capacity" {
+  description = "Desired number of FastAPI instances"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.app_asg_desired_capacity >= 0 && floor(var.app_asg_desired_capacity) == var.app_asg_desired_capacity
+    error_message = "app_asg_desired_capacity must be a non-negative integer."
+  }
+}
+
+variable "app_asg_max_size" {
+  description = "Maximum number of FastAPI instances"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.app_asg_max_size >= 0 && floor(var.app_asg_max_size) == var.app_asg_max_size
+    error_message = "app_asg_max_size must be a non-negative integer."
+  }
+}

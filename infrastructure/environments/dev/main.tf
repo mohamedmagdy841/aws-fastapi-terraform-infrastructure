@@ -90,3 +90,21 @@ module "alb" {
   deletion_protection = var.alb_deletion_protection
   tags                = local.common_tags
 }
+
+module "app_compute" {
+  source = "../../modules/app_compute"
+
+  project_name          = var.project_name
+  environment           = var.environment
+  ami_id                = var.app_ami_id
+  instance_type         = var.app_instance_type
+  root_volume_size      = var.app_root_volume_size
+  min_size              = var.app_asg_min_size
+  desired_capacity      = var.app_asg_desired_capacity
+  max_size              = var.app_asg_max_size
+  public_subnet_ids     = module.vpc.public_subnet_ids
+  app_security_group_id = module.security_groups.app_security_group_id
+  instance_profile_name = module.deployment_iam.ec2_instance_profile_name
+  target_group_arn      = module.alb.target_group_arn
+  tags                  = local.common_tags
+}

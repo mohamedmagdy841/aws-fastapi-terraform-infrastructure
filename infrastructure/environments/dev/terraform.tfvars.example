@@ -39,3 +39,12 @@ alb_certificate_arn     = null
 alb_health_check_path   = "/api/health"
 alb_path_patterns       = ["/*"]
 alb_deletion_protection = false
+
+# Replace with the Ubuntu 26.04 amd64 AMI ID from eu-north-1.
+app_ami_id           = "ami-REPLACE_WITH_UBUNTU_26_04_AMD64_ID"
+app_instance_type    = "t3.micro"
+app_root_volume_size = 20
+
+app_asg_min_size         = 1
+app_asg_desired_capacity = 1
+app_asg_max_size         = 1

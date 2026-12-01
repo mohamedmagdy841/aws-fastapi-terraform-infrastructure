@@ -169,6 +169,12 @@ resource "aws_iam_role_policy" "github_actions_deploy" {
           "ssm:ListCommandInvocations"
         ]
         Resource = "*"
+      },
+      {
+        Sid      = "DiscoverDeploymentAutoScalingGroup"
+        Effect   = "Allow"
+        Action   = ["autoscaling:DescribeAutoScalingGroups"]
+        Resource = "*"
       }
     ]
   })

@@ -123,3 +123,13 @@ output "alb_target_group_arn" {
   description = "Target group ARN for the application Auto Scaling Group"
   value       = module.alb.target_group_arn
 }
+
+output "app_asg_name" {
+  description = "Auto Scaling Group name; set this as the GitHub Actions ASG_NAME variable"
+  value       = module.app_compute.asg_name
+}
+
+output "app_launch_template_id" {
+  description = "Launch template ID used by the application Auto Scaling Group"
+  value       = module.app_compute.launch_template_id
+}

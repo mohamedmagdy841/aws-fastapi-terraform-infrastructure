@@ -91,32 +91,42 @@ If these parameter names or the secret container already exist from the earlier 
 
 ### 7. ALB and target group
 
-`modules/alb` creates the public ALB in the public subnets, the HTTP target group on the app port, an HTTP listener, and path-pattern listener rules. The listener forwards to the FastAPI target group. The existing ALB security group allows web ingress on ports 80/443 and only app-port egress; its app port is wired to the same `app_port` value used by the target group and app configuration.
-
-The target group checks `/api/health`. HTTPS is optional: provide an ACM certificate ARN in the ALB's region to enable the HTTPS listener and redirect HTTP to HTTPS. Without a certificate, the ALB serves HTTP for this development setup.
+Create an ALB security group allowing web traffic from users and an app security group allowing the app port only from the ALB security group. Create the public ALB, target group, listener, and app health check.
 
 **Check:** Terraform outputs the ALB DNS name and the listener forwards to the target group. It is expected to have no healthy targets yet.
 
 ### 8. Launch template
 
-Create a launch template with the app security group, EC2 instance profile, instance image/size, and startup configuration for Docker, SSM Agent, and deployment prerequisites. For the current public-subnet design, enable public IPv4 assignment. Keep inbound app traffic limited to the ALB security group and leave SSH closed.
+`modules/app_compute` creates a launch template using the pinned Ubuntu 26.04 amd64 AMI, instance profile, app security group, encrypted gp3 root volume, IMDSv2, and user data that installs AWS CLI, Docker, and SSM Agent. For the current public-subnet design, instances receive public IPv4 addresses; the app security group still accepts app traffic only from the ALB and has no SSH ingress.
 
-**Check:** A test instance launches in a public subnet with a public IPv4 address, registers Online in SSM, and reaches the required AWS services.
+**Input:** Set `app_ami_id` to an Ubuntu 26.04 amd64 AMI ID for `aws_region`. Set `app_instance_type` and `app_root_volume_size` as needed.
+
+For `eu-north-1`, retrieve the current Ubuntu 26.04 amd64 gp3 AMI ID with:
+
+```bash
+aws ssm get-parameter \
+  --name /aws/service/canonical/ubuntu/server/26.04/stable/current/amd64/hvm/ebs-gp3/ami-id \
+  --query Parameter.Value \
+  --output text \
+  --region eu-north-1
+```
+
+**Check:** An instance launches in a public subnet, registers Online in SSM, and reaches the required AWS services.
 
 ### 9. Auto Scaling Group
 
-Create the ASG in the selected application subnets using the launch template. Attach it to the target group from Step 7 and set minimum, desired, and maximum capacity.
+The module also creates the ASG across the public subnets, attaches it to the Step 7 target group, enables ELB health checks, and propagates the `Project` and `Environment` tags required by the GitHub OIDC role's SSM restrictions. Defaults are one instance for minimum, desired, and maximum capacity. The ASG name is output as `app_asg_name`; set that output as the GitHub repository variable `ASG_NAME` for the deployment workflow.
 
-**Check:** Instances register with the target group. They become Healthy after deployment in Step 10 and pass the health check.
+Terraform does not wait for target health during creation because the app image is deployed later by GitHub Actions. Targets should become Healthy after the first successful deployment.
 
 ### 10. GitHub Actions deployment
 
 The workflow YAML belongs in the FastAPI app repository. Configure it to assume the OIDC role, build and push a commit-tagged image to ECR, then deploy through SSM Run Command. On the instance, retrieve configuration/secrets, run migrations, and restart the app.
 
-Configure required GitHub repository variables (role ARN, AWS region, ECR repository). Manage them with the GitHub Terraform provider or GitHub repository settings. Do not use long-lived AWS keys or SSH keys.
+Configure required GitHub repository variables (`AWS_ROLE_ARN`, `AWS_REGION`, `ECR_REPOSITORY`, and `ASG_NAME`). Manage them with the GitHub Terraform provider or GitHub repository settings. Do not use long-lived AWS keys or SSH keys.
 
 **Check:** A push completes OIDC authentication, ECR push, and SSM deployment; the ALB target becomes Healthy; the app can use RDS and S3/CloudFront.
 
 ## What to do now
 
-The VPC, security groups, media bucket/CloudFront, database, ECR, deployment IAM, and app configuration modules are in place. **Step 7: ALB** is implemented. Next add app compute and attach its Auto Scaling Group to the ALB target group.
+The VPC, security groups, media bucket/CloudFront, database, ECR, deployment IAM, app configuration, ALB, and app compute modules are implemented. Before the first plan, replace `app_ami_id` in `terraform.tfvars` with an Ubuntu 26.04 amd64 AMI ID for the selected region.
