@@ -1,71 +1,78 @@
-# FastAPI AWS Infrastructure Rollout
+# FastAPI AWS Infrastructure Setup
 
-This is a Terraform deployment guide. Declare AWS resources in Terraform modules/resources and connect them from `infrastructure/environments/dev`; do not create them manually in the AWS console.
+This guide provisions the AWS infrastructure and deploys the FastAPI app using Terraform, GitHub Actions OIDC, ECR, and SSM. EC2 instances run in public subnets behind the ALB; RDS runs in private subnets. SSH is not used.
 
-The VPC is already applied. For each step, update Terraform, run `fmt` and `validate`, inspect `plan`, then `apply`. Move on when its check passes.
+## 1. Prerequisites
 
-## Suggested module layout
+- Terraform `>= 1.8`, AWS CLI, Git, and GitHub CLI (`gh`).
+- AWS credentials for the target account with permission to create the listed infrastructure and IAM resources.
+- Access to the FastAPI GitHub repository and permission to add repository variables.
+- Choose the AWS region; the example configuration uses `eu-north-1`.
 
-Create a module for a cohesive infrastructure capability, not automatically for every AWS resource or every service. Keep `environments/dev/main.tf` as the composition layer that passes IDs and variables between modules.
+Confirm the AWS identity before continuing:
 
-| Capability | Suggested module | Group these resources |
-|---|---|---|
-| Existing network | `modules/vpc` | VPC, subnets, IGW, route tables; keep its name and state address |
-| Security boundaries | `modules/security_groups` | ALB, app, and database security groups |
-| Media | `modules/media` | Private S3 bucket and its CloudFront distribution/OAC |
-| Database | `modules/database` | DB subnet group, RDS PostgreSQL, parameter group if needed |
-| Container registry | `modules/ecr` | ECR repository and lifecycle policy |
-| Deployment identity | `modules/deployment_iam` | EC2 instance role/profile, GitHub OIDC provider/role, scoped policies |
-| App configuration | `modules/app_config` | Parameter Store paths and Secrets Manager secret containers; avoid managing secret values in Terraform state |
-| Traffic entry | `modules/alb` | ALB, listener, target group, listener rules |
-| App capacity | `modules/app_compute` | Launch template and ASG, which are usually changed and reviewed together |
+```bash
+aws sts get-caller-identity
+```
 
-A module should have a clear purpose, typed inputs, useful outputs, and no hidden dependencies on a particular environment. Avoid tiny wrappers around one resource unless they add reuse or a clear boundary. Avoid one giant module for the whole application. Keep workflow YAML in the app repository; it is not an AWS infrastructure module.
+## 2. Create the Terraform state bucket
 
-## Provisioning order
+The infrastructure uses an S3 backend. The bucket must exist before `terraform init`.
 
-### 0. VPC — complete
+```bash
+terraform -chdir=bootstrap init
+terraform -chdir=bootstrap apply \
+  -var="aws_region=eu-north-1" \
+  -var="bucket_name=aws-devops-web-app-2026"
+```
 
-The applied VPC should provide two public and two private subnets across Availability Zones, an Internet Gateway, and public/private route tables.
+If that bucket already exists, skip the apply. The bootstrap configuration enables versioning, encryption, and public-access blocking. Keep the bootstrap state file safe; it is local.
 
-**Check:** Terraform outputs include the VPC ID and public/private subnet IDs.
+## 3. Set environment inputs
 
-### 1. Security groups
+Copy the example file and edit the local, git-ignored tfvars file:
 
-Create `modules/security_groups` for the ALB, app, and database security groups. This lets RDS and ALB rules refer to stable security-group IDs without putting those rules inside unrelated service modules.
+```bash
+cp infrastructure/environments/dev/terraform.tfvars.example \
+  infrastructure/environments/dev/terraform.tfvars
+```
 
-**Check:** Outputs expose the security-group IDs; app ingress is limited to the ALB group, and database ingress to the app group.
+Set or verify these values:
 
-### 2. S3 and CloudFront
+| Input | What to set |
+|---|---|
+| `aws_region`, `aws_account_id` | Target AWS region and 12-digit account ID |
+| `github_oidc_subject` | Exact immutable subject for the app repository's `main` branch |
+| `app_ami_id` | Ubuntu 26.04 amd64 AMI ID for the selected region |
+| `app_instance_type`, `app_asg_*` | EC2 size and minimum/desired/maximum capacity |
+| `alb_certificate_arn` | Optional ACM certificate ARN in the same region; leave `null` for HTTP |
+| `db_*`, `app_*` | Review database and application defaults for this environment |
 
-Create a private media bucket with public access blocked and a CloudFront distribution using Origin Access Control (OAC). Export the bucket name and CDN domain.
+Get the Ubuntu AMI ID (update the region if needed):
 
-**Check:** CloudFront can retrieve an object while direct public bucket access is blocked.
+```bash
+aws ssm get-parameter \
+  --name /aws/service/canonical/ubuntu/server/26.04/stable/current/amd64/hvm/ebs-gp3/ami-id \
+  --query Parameter.Value --output text --region eu-north-1
+```
 
-### 3. RDS PostgreSQL
+Get the immutable GitHub subject from the app repository:
 
-Create a DB subnet group across the private subnets and a private RDS instance. Allow PostgreSQL traffic only from the app security group. Export the endpoint and database name.
+```bash
+gh auth status
+gh api repos/OWNER/REPOSITORY \
+  --jq '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id):ref:refs/heads/main"'
+```
 
-**Check:** RDS is not publicly accessible and app-network connectivity succeeds.
+Put the output in `github_oidc_subject`. Never put secret values in tfvars.
 
-### 4. ECR repository
+## 4. Initialize and adopt existing IAM resources
 
-Create the app image repository and export its URI. The image will be pushed by GitHub Actions in Step 9; a manual push is not required.
+```bash
+terraform -chdir=infrastructure/environments/dev init
+```
 
-**Check:** The repository exists and its URI is available from Terraform outputs.
-
-### 5. IAM, OIDC, and SSM
-
-Create Terraform resources for:
-
-- An EC2 instance role/profile for SSM management, ECR pulls, S3 access, and reading required app configuration/secrets.
-- A GitHub OIDC provider and repository/branch-scoped role with ECR push and SSM command permissions.
-
-The current deployment design places EC2 in a public subnet and RDS in private subnets. The EC2 instance needs a public IPv4 address, a public-subnet route to the Internet Gateway, and outbound HTTPS to reach ECR, SSM, S3, Secrets Manager, and Parameter Store. This does not require NAT or VPC endpoints. Keep inbound SSH closed and do not expose the app instance directly to general inbound traffic; use the intended load balancer security-group path.
-
-If EC2 moves to private subnets later, add NAT or the required VPC endpoints before expecting it to reach those services.
-
-The existing GitHub OIDC provider was created manually. Before the first plan, import it into this module's Terraform state so Terraform adopts it instead of attempting to create a duplicate:
+The GitHub OIDC provider was previously created in AWS. Import it before the first plan so Terraform adopts it:
 
 ```bash
 terraform -chdir=infrastructure/environments/dev import \
@@ -73,60 +80,112 @@ terraform -chdir=infrastructure/environments/dev import \
   arn:aws:iam::266359798100:oidc-provider/token.actions.githubusercontent.com
 ```
 
-Set `github_oidc_subject` in `terraform.tfvars` to the exact immutable subject produced by the `gh api` command in the app repository's `docs/ec2-deployment-options.md`. The example file includes a placeholder to replace.
+Replace the account ID in that ARN if your target account differs. If the provider does not exist in the target account, skip the import and let Terraform create it.
 
-**Check:** Terraform outputs include the EC2 instance profile name and GitHub role ARN. A test EC2 instance can register Online in Systems Manager and authenticate to ECR.
+The Parameter Store parameters and the application Secrets Manager container are created by the first infrastructure apply. If both are currently empty, that is expected: **skip the imports below**. Run them only for resources that already exist in this AWS account, or Terraform will report that the resource is not found.
 
-### 6. Secrets Manager and Parameter Store
-
-`modules/app_config` creates the `/fastapi-app/` String parameters used by the app (`APP_ENV`, `DEBUG`, `PORT`, `AWS_REGION`, `AWS_S3_BUCKET_NAME`, `CDN_DOMAIN`, `ALGORITHM`, and `ACCESS_TOKEN_EXPIRE_MINUTES`) and the `fastapi-app/secrets` Secrets Manager container. Values for the parameters come from Terraform variables and the media module outputs.
-
-Terraform manages only the secret container metadata. It does not manage a secret version or value, so `DATABASE_URL` and `SECRET_KEY` do not enter Terraform state. After apply, populate the JSON secret value through a secure process outside Terraform, such as `aws secretsmanager put-secret-value` with a protected local JSON file. Do not commit that file or put its contents in `terraform.tfvars`. The app cannot retrieve the secret until its first value is added.
-
-The RDS module separately creates an RDS-managed master credential secret. This app secret container is for the application runtime values described in the FastAPI README.
-
-If these parameter names or the secret container already exist from the earlier manual deployment, import the existing objects before the first plan instead of creating duplicates. Import each parameter using address `module.app_config.aws_ssm_parameter.app["<KEY>"]` and ID `/fastapi-app/<KEY>`; import the secret container using address `module.app_config.aws_secretsmanager_secret.app` and its existing ARN. Importing the secret container does not add its value to Terraform management.
-
-**Check:** The EC2 role can retrieve the parameter path and app secret after the secret value is populated. Terraform outputs expose only parameter names and the secret container name/ARN.
-
-### 7. ALB and target group
-
-Create an ALB security group allowing web traffic from users and an app security group allowing the app port only from the ALB security group. Create the public ALB, target group, listener, and app health check.
-
-**Check:** Terraform outputs the ALB DNS name and the listener forwards to the target group. It is expected to have no healthy targets yet.
-
-### 8. Launch template
-
-`modules/app_compute` creates a launch template using the pinned Ubuntu 26.04 amd64 AMI, instance profile, app security group, encrypted gp3 root volume, IMDSv2, and user data that installs AWS CLI, Docker, and SSM Agent. For the current public-subnet design, instances receive public IPv4 addresses; the app security group still accepts app traffic only from the ALB and has no SSH ingress.
-
-**Input:** Set `app_ami_id` to an Ubuntu 26.04 amd64 AMI ID for `aws_region`. Set `app_instance_type` and `app_root_volume_size` as needed.
-
-For `eu-north-1`, retrieve the current Ubuntu 26.04 amd64 gp3 AMI ID with:
+The media bucket and CloudFront distribution are also created by that apply. You do not need to know `AWS_S3_BUCKET_NAME` or `CDN_DOMAIN` beforehand; Terraform passes their generated values directly into the SSM parameters. Read the output values after applying (Step 5).
 
 ```bash
-aws ssm get-parameter \
-  --name /aws/service/canonical/ubuntu/server/26.04/stable/current/amd64/hvm/ebs-gp3/ami-id \
-  --query Parameter.Value \
-  --output text \
+for key in APP_ENV DEBUG PORT AWS_REGION AWS_S3_BUCKET_NAME CDN_DOMAIN ALGORITHM ACCESS_TOKEN_EXPIRE_MINUTES; do
+  terraform -chdir=infrastructure/environments/dev import \
+    "module.app_config.aws_ssm_parameter.app[\"${key}\"]" "/fastapi-app/${key}"
+done
+
+aws secretsmanager describe-secret --secret-id fastapi-app/secrets --query ARN --output text
+terraform -chdir=infrastructure/environments/dev import \
+  module.app_config.aws_secretsmanager_secret.app SECRET_ARN_FROM_PREVIOUS_COMMAND
+```
+
+## 5. Validate, review, and apply
+
+```bash
+terraform fmt -check -recursive infrastructure
+terraform -chdir=infrastructure/environments/dev validate
+terraform -chdir=infrastructure/environments/dev plan -out=tfplan
+terraform -chdir=infrastructure/environments/dev show tfplan
+```
+
+Review the plan for replacements or deletions, especially for RDS, the media bucket, and existing imported resources. If it is expected:
+
+```bash
+terraform -chdir=infrastructure/environments/dev apply tfplan
+```
+
+The ASG starts one instance by default and Terraform does not wait for ALB health. The app image is deployed in Step 7.
+
+After the first successful apply, get the generated media configuration with:
+
+```bash
+terraform -chdir=infrastructure/environments/dev output -raw media_bucket_name
+terraform -chdir=infrastructure/environments/dev output -raw cdn_domain
+```
+
+`cdn_domain` includes the `https://` prefix expected by the app. The matching Parameter Store entries are `/fastapi-app/AWS_S3_BUCKET_NAME` and `/fastapi-app/CDN_DOMAIN`.
+
+## 6. Add the application secret value
+
+Terraform creates the Secrets Manager container but never manages its value. Create a protected JSON file outside the repository with these keys:
+
+```json
+{
+  "DATABASE_URL": "postgresql+asyncpg://USER:PASSWORD@RDS_HOST:5432/fastapi_app",
+  "SECRET_KEY": "GENERATE_A_LONG_RANDOM_VALUE"
+}
+```
+
+Use the credentials in the RDS-managed secret to build `DATABASE_URL`. Then store the JSON as the first secret version:
+
+```bash
+chmod 600 /secure/path/fastapi-secrets.json
+aws secretsmanager put-secret-value \
+  --secret-id fastapi-app/secrets \
+  --secret-string file:///secure/path/fastapi-secrets.json \
   --region eu-north-1
 ```
 
-**Check:** An instance launches in a public subnet, registers Online in SSM, and reaches the required AWS services.
+Do not commit the JSON file, put its values in tfvars, or pass them inline in shell history. The first app deployment will fail until this secret version exists.
 
-### 9. Auto Scaling Group
+## 7. Configure GitHub and deploy the app
 
-The module also creates the ASG across the public subnets, attaches it to the Step 7 target group, enables ELB health checks, and propagates the `Project` and `Environment` tags required by the GitHub OIDC role's SSM restrictions. Defaults are one instance for minimum, desired, and maximum capacity. The ASG name is output as `app_asg_name`; set that output as the GitHub repository variable `ASG_NAME` for the deployment workflow.
+In the FastAPI repository, set these under **Settings → Secrets and variables → Actions → Variables**:
 
-Terraform does not wait for target health during creation because the app image is deployed later by GitHub Actions. Targets should become Healthy after the first successful deployment.
+| Variable | Value |
+|---|---|
+| `AWS_ROLE_ARN` | Terraform output `github_actions_role_arn` |
+| `AWS_REGION` | Same region as Terraform, e.g. `eu-north-1` |
+| `ECR_REPOSITORY` | Terraform output `ecr_repository_name` |
+| `ASG_NAME` | Terraform output `app_asg_name` |
 
-### 10. GitHub Actions deployment
+Get output values with:
 
-The workflow YAML belongs in the FastAPI app repository. Configure it to assume the OIDC role, build and push a commit-tagged image to ECR, then deploy through SSM Run Command. On the instance, retrieve configuration/secrets, run migrations, and restart the app.
+```bash
+terraform -chdir=infrastructure/environments/dev output
+```
 
-Configure required GitHub repository variables (`AWS_ROLE_ARN`, `AWS_REGION`, `ECR_REPOSITORY`, and `ASG_NAME`). Manage them with the GitHub Terraform provider or GitHub repository settings. Do not use long-lived AWS keys or SSH keys.
+Push to the workflow's `main` branch (or run `workflow_dispatch`). GitHub Actions assumes the OIDC role, pushes the image to ECR, runs migrations and deploys to the in-service ASG instances through SSM.
 
-**Check:** A push completes OIDC authentication, ECR push, and SSM deployment; the ALB target becomes Healthy; the app can use RDS and S3/CloudFront.
+## 8. Verify the working app
 
-## What to do now
+- In Systems Manager, confirm the EC2 instance is **Online**.
+- In EC2 Auto Scaling, confirm the instance is **InService**.
+- In EC2 Target Groups, confirm the target is **Healthy** after deployment.
+- Open `terraform -chdir=infrastructure/environments/dev output -raw alb_url` and confirm the app loads.
+- Check `/api/health`; the JSON status should be `ok` and the database should be connected.
+- Test login and media upload/viewing to verify RDS, S3, and CloudFront integration.
 
-The VPC, security groups, media bucket/CloudFront, database, ECR, deployment IAM, app configuration, ALB, and app compute modules are implemented. Before the first plan, replace `app_ami_id` in `terraform.tfvars` with an Ubuntu 26.04 amd64 AMI ID for the selected region.
+The ALB uses HTTP unless `alb_certificate_arn` is configured. To use HTTPS, provide an ACM certificate for your domain in the same region and point the domain to the ALB.
+
+## Main Terraform outputs
+
+| Output | Use |
+|---|---|
+| `alb_url`, `alb_dns_name` | Open the application |
+| `app_asg_name` | GitHub variable `ASG_NAME` |
+| `github_actions_role_arn` | GitHub variable `AWS_ROLE_ARN` |
+| `ecr_repository_name`, `ecr_repository_url` | GitHub image publishing |
+| `database_endpoint`, `database_name` | Build `DATABASE_URL` |
+| `media_bucket_name` | S3 bucket name used by the app |
+| `cdn_domain` | CloudFront URL used by the app (`https://...`) |
+| `app_secret_name` | Populate the application secret value |
+| `app_parameter_names` | Review runtime Parameter Store names |
