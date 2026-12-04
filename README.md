@@ -2,6 +2,8 @@
 
 This guide provisions the AWS infrastructure and deploys the FastAPI app using Terraform, GitHub Actions OIDC, ECR, and SSM. EC2 instances run in public subnets behind the ALB; RDS runs in private subnets. SSH is not used.
 
+**Application repository:** [aws-devops-web-app](https://github.com/mohamedmagdy841/aws-devops-web-app)
+
 ## 1. Prerequisites
 
 - Terraform `>= 1.8`, AWS CLI, Git, and GitHub CLI (`gh`).
